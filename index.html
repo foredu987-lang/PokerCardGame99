@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>撲克牌 99</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 自訂 Tailwind 設定 (加入彈出動畫) -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'slide-up': 'slideUp 0.3s ease-out',
+                    },
+                    keyframes: {
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 隱藏捲軸保持版面乾淨 */
+        body { overflow: hidden; }
+        .hidden-view { display: none !important; }
+    </style>
+</head>
+<body class="min-h-screen bg-green-900 font-sans text-white flex flex-col items-center select-none">
+
+    <!-- 標題與說明按鈕 -->
+    <div class="w-full max-w-5xl flex justify-between items-center p-4 z-20">
+        <h1 class="text-2xl md:text-3xl font-bold text-yellow-400 drop-shadow-md">
+            撲克牌 99 
+            <span id="mode-badge" class="hidden text-sm md:text-base text-white bg-green-700 px-2 py-1 rounded ml-3 align-middle border border-green-600"></span>
+        </h1>
+        <button id="btn-show-rules" onclick="showRulesModal(true)" class="hidden text-sm bg-green-800 px-4 py-2 rounded-lg hover:bg-green-700 border border-green-600 shadow-lg font-bold transition-colors">
+            📖 查看規則
+        </button>
+    </div>
+
+    <!-- 主視圖容器 -->
+    <div id="main-container" class="flex-1 w-full max-w-5xl flex flex-col items-center justify-center relative pb-4">
+        
+        <!-- ==================== 選單畫面 ==================== -->
+        <div id="menu-view" class="flex flex-col items-center justify-center w-full z-20 px-4 pb-10">
+            <div class="bg-green-800 p-8 rounded-xl shadow-2xl text-center max-w-2xl border border-green-700 w-full">
+                <div class="text-6xl mb-4">🃏</div>
+                <h2 class="text-3xl font-bold mb-4 text-white">挑戰 AI，活到最後！</h2>
+                
+                <div class="bg-green-900 p-5 rounded-lg mb-8 text-left border border-green-600 shadow-inner">
+                    <h3 class="text-xl font-bold text-yellow-400 mb-3 text-center border-b border-green-700 pb-2">【遊戲規則】</h3>
+                    <div class="bg-blue-900/60 p-2 rounded mb-3 text-center border border-blue-500">
+                        <strong class="text-blue-300 block mb-1">🎮 兩種遊玩模式</strong>
+                        <span class="text-sm text-blue-100">
+                            <strong class="text-white">一般版：</strong>輕鬆遊玩，系統自動計算總分。<br/>
+                            <strong class="text-yellow-400">教育版：</strong>出牌後需在 5 秒內自己計算新總分，答錯會扣手牌！
+                        </span>
+                    </div>
+                    <p class="text-sm md:text-base text-green-200 mb-4 text-center">維持總分不高於 99，超過 99 者淘汰。<br/>(爆牌時，總分維持原本數字)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm md:text-base text-green-50">
+                        <div class="bg-green-800/50 p-2 rounded"><strong class="text-yellow-300">A：</strong> 加 1</div>
+                        <div class="bg-green-800/50 p-2 rounded"><strong class="text-yellow-300">4：</strong> 迴轉</div>
+                        <div class="bg-green-800/50 p-2 rounded"><strong class="text-yellow-300">5：</strong> 指定任何一家</div>
+                        <div class="bg-green-800/50 p-2 rounded"><strong class="text-yellow-300">10：</strong> +10 或 -10</div>
+                        <div class="bg-green-800/50 p-2 rounded"><strong class="text-yellow-300">J：</strong> PASS</div>
+                        <div class="bg-green-800/50 p-2 rounded"><strong class="text-yellow-300">Q：</strong> +20 或 -20</div>
+                        <div class="bg-green-800/50 p-2 rounded sm:col-span-2 md:col-span-1"><strong class="text-yellow-300">K：</strong> 直接 99</div>
+                        <div class="bg-green-800/50 p-2 rounded sm:col-span-2"><strong class="text-yellow-300">2,3,6,7,8,9：</strong> 照數字加分</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-4 justify-center w-full max-w-md mx-auto">
+                    <button onclick="startGame('normal')" class="flex-1 bg-gray-200 hover:bg-white text-green-900 font-bold py-4 px-4 rounded-xl text-lg transition-colors shadow-xl block">
+                        一般版 (自動計算)
+                    </button>
+                    <button onclick="startGame('edu')" class="flex-1 bg-yellow-500 hover:bg-yellow-400 text-green-900 font-bold py-4 px-4 rounded-xl text-lg transition-colors shadow-xl block">
+                        教育版 (動動腦)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 遊戲結束畫面 ==================== -->
+        <div id="gameover-view" class="hidden-view flex flex-col items-center justify-center z-50 absolute inset-0 bg-black bg-opacity-80">
+            <div class="bg-green-800 p-8 rounded-xl shadow-2xl text-center border-2 border-yellow-500">
+                <h2 class="text-4xl font-bold mb-4 text-yellow-400">遊戲結束</h2>
+                <p class="text-xl mb-8">
+                    獲勝者是：<span id="winner-name" class="font-bold text-white"></span>
+                    <span id="winner-cheer" class="hidden"> 🎉 恭喜您贏得勝利！</span>
+                </p>
+                <button onclick="restartGame()" class="bg-yellow-500 hover:bg-yellow-400 text-green-900 font-bold py-3 px-8 rounded-lg text-lg transition-colors shadow-lg">
+                    再來一局
+                </button>
+                <button onclick="goToMenu()" class="mt-4 text-gray-300 hover:text-white hover:underline block w-full">
+                    回主選單
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== 遊戲進行畫面 ==================== -->
+        <div id="game-view" class="hidden-view flex flex-col justify-between w-full h-full relative">
+            <!-- 桌面中央區域 -->
+            <div class="flex-1 flex flex-col items-center justify-center relative my-4 z-10 w-full">
+                <!-- 電腦 2 (上方) -->
+                <div id="comp2-area" class="absolute top-0 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-10">
+                    <div id="comp2-name" class="text-sm mb-1 font-bold"></div>
+                    <div id="comp2-hand" class="flex -space-x-10"></div>
+                </div>
+
+                <!-- 電腦 1 (左側) -->
+                <div id="comp1-area" class="absolute left-2 md:left-8 top-1/2 transform -translate-y-1/2 flex flex-col items-center z-10">
+                    <div id="comp1-name" class="text-sm mb-2 font-bold whitespace-nowrap"></div>
+                    <div id="comp1-hand" class="flex flex-col -space-y-10 md:-space-y-12 py-4"></div>
+                </div>
+
+                <!-- 電腦 3 (右側) -->
+                <div id="comp3-area" class="absolute right-2 md:right-8 top-1/2 transform -translate-y-1/2 flex flex-col items-center z-10">
+                    <div id="comp3-name" class="text-sm mb-2 font-bold whitespace-nowrap"></div>
+                    <div id="comp3-hand" class="flex flex-col -space-y-10 md:-space-y-12 py-4"></div>
+                </div>
+
+                <!-- 中央遊玩區: 牌堆 + 總分 + 小黑板 -->
+                <div class="flex flex-col items-center space-y-8 z-10 pt-32 md:pt-24">
+                    <!-- 牌堆與總分 -->
+                    <div class="flex items-center space-x-6 md:space-x-12 z-20">
+                        <div class="flex flex-col items-center">
+                            <div id="deck-count" class="text-xs md:text-sm text-green-300 mb-2 font-bold bg-black/40 px-2 py-1 rounded">剩餘: 0</div>
+                            <div id="deck-display"></div>
+                        </div>
+                        
+                        <div class="flex flex-col items-center relative w-24 h-24 md:w-32 md:h-32 justify-center">
+                            <div id="direction-indicator" class="absolute -top-10 text-yellow-400 font-bold tracking-widest text-sm md:text-base whitespace-nowrap bg-black/40 px-3 py-1 rounded-full shadow-md">順時針 ⟳</div>
+                            <div id="discard-display" class="relative w-full h-full flex items-center justify-center"></div>
+                        </div>
+
+                        <div class="flex flex-col items-center">
+                            <div class="text-xs md:text-sm text-green-300 mb-2 text-center w-full font-bold bg-black/40 px-2 py-1 rounded">目前總分</div>
+                            <div id="current-total" class="text-6xl md:text-7xl font-black drop-shadow-[0_0_15px_rgba(0,0,0,0.8)] text-white">0</div>
+                        </div>
+                    </div>
+
+                    <!-- 小黑板 (顯示訊息) -->
+                    <div class="bg-gray-800 border-4 border-yellow-800 rounded-lg py-2 px-6 shadow-[inset_0_0_15px_rgba(0,0,0,1)] flex items-center justify-center min-w-[280px] max-w-md z-30">
+                        <span id="message-board" class="text-green-300 font-mono text-sm md:text-lg tracking-wider drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 玩家手牌 (下方) -->
+            <div id="player-area" class="mt-auto bg-black bg-opacity-40 p-4 rounded-xl flex flex-col items-center z-20 px-4 w-full md:w-auto self-center">
+                <div class="flex items-center justify-center space-x-3 mb-3 w-full">
+                    <span id="player-name" class="font-bold text-lg md:text-xl"></span>
+                    <span id="player-turn-indicator" class="hidden bg-yellow-500 text-black text-sm font-bold px-3 py-1 rounded-full animate-bounce shadow-md">您的回合</span>
+                    <span id="player-eliminated" class="hidden text-red-500 font-bold text-xl bg-black/50 px-3 py-1 rounded">💀 已淘汰</span>
+                    <span id="player-hand-limit" class="hidden bg-red-600 text-white text-xs md:text-sm font-bold px-2 py-1 rounded shadow-md border border-red-400"></span>
+                </div>
+                <div id="player-hand" class="flex flex-wrap justify-center items-end gap-1 md:gap-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Modals (對話框) ==================== -->
+    <!-- 規則 Modal -->
+    <div id="rules-modal" class="hidden-view absolute inset-0 bg-black bg-opacity-80 flex flex-col items-center justify-center z-50 p-4">
+        <div class="bg-green-800 p-6 md:p-8 rounded-xl border-2 border-yellow-500 w-full max-w-lg shadow-2xl">
+            <h3 class="text-2xl font-bold text-yellow-400 mb-4 text-center border-b border-green-600 pb-3">遊戲規則</h3>
+            <div id="rules-edu-section" class="hidden bg-blue-900/60 p-3 rounded mb-4 text-center border border-blue-500 shadow-inner">
+                <strong class="text-blue-300 text-lg block mb-1">🎓 教育版模式</strong>
+                <span class="text-sm text-blue-100">出牌後須在 <strong class="text-yellow-400">5 秒內</strong> 算出正確總分。<br/>超時或算錯將扣除手牌上限數量！</span>
+            </div>
+            <p class="text-green-200 mb-5 text-center font-bold">維持總分不高於 99，超過 99 者淘汰！<br/>(爆牌維持原本總分)</p>
+            <div class="grid grid-cols-2 gap-y-3 gap-x-4 text-sm md:text-base text-green-50 mb-8">
+                <div class="bg-green-900/80 p-2 rounded"><strong class="text-yellow-300">A：</strong> 加 1</div>
+                <div class="bg-green-900/80 p-2 rounded"><strong class="text-yellow-300">4：</strong> 迴轉</div>
+                <div class="bg-green-900/80 p-2 rounded"><strong class="text-yellow-300">5：</strong> 指定任何一家</div>
+                <div class="bg-green-900/80 p-2 rounded"><strong class="text-yellow-300">10：</strong> +10 或 -10</div>
+                <div class="bg-green-900/80 p-2 rounded"><strong class="text-yellow-300">J：</strong> PASS (跳過)</div>
+                <div class="bg-green-900/80 p-2 rounded"><strong class="text-yellow-300">Q：</strong> +20 或 -20</div>
+                <div class="bg-green-900/80 p-2 rounded col-span-2"><strong class="text-yellow-300">K：</strong> 直接變為 99</div>
+                <div class="bg-green-900/80 p-2 rounded col-span-2"><strong class="text-yellow-300">2,3,6,7,8,9：</strong> 照數字正常加分</div>
+            </div>
+            <button onclick="showRulesModal(false)" class="w-full bg-yellow-500 hover:bg-yellow-400 text-green-900 font-bold py-3 rounded-lg text-lg transition-colors shadow-lg">
+                我知道了，繼續遊戲
+            </button>
+        </div>
+    </div>
+
+    <!-- 加減選擇 Modal (10 / Q) -->
+    <div id="plus-minus-modal" class="hidden-view absolute inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center z-[55]">
+        <div class="bg-green-800 p-8 rounded-xl border-2 border-yellow-500 text-center shadow-2xl">
+            <h3 class="text-2xl mb-6 font-bold text-white">請選擇加或減</h3>
+            <div id="plus-minus-card" class="flex justify-center mb-8"></div>
+            <div class="flex space-x-6 justify-center">
+                <button onclick="handlePlusMinus(1)" class="bg-blue-600 hover:bg-blue-500 px-8 py-3 rounded-lg font-bold text-2xl shadow-lg transition-transform hover:scale-105">
+                    + <span id="plus-btn-val"></span>
+                </button>
+                <button onclick="handlePlusMinus(-1)" class="bg-red-600 hover:bg-red-500 px-8 py-3 rounded-lg font-bold text-2xl shadow-lg transition-transform hover:scale-105">
+                    - <span id="minus-btn-val"></span>
+                </button>
+            </div>
+            <button onclick="cancelPendingCard()" class="mt-8 text-gray-300 hover:text-white hover:underline text-sm">取消出這張牌</button>
+        </div>
+    </div>
+
+    <!-- 指定玩家 Modal (5) -->
+    <div id="designate-modal" class="hidden-view absolute inset-0 bg-black bg-opacity-75 flex flex-col items-center justify-center z-[55]">
+        <div class="bg-green-800 p-8 rounded-xl border-2 border-yellow-500 text-center shadow-2xl min-w-[300px]">
+            <h3 class="text-2xl mb-6 font-bold text-white">請選擇要指定的對象</h3>
+            <div id="designate-card" class="flex justify-center mb-8"></div>
+            <div id="designate-options" class="flex flex-col space-y-4 justify-center"></div>
+            <button onclick="cancelPendingDesignate()" class="mt-8 text-gray-300 hover:text-white hover:underline text-sm">取消出這張牌</button>
+        </div>
+    </div>
+
+    <!-- 數學計算小工具 (教育模式) -->
+    <div id="math-modal" class="hidden-view fixed bottom-4 right-4 md:bottom-8 md:right-8 z-[60] transition-all duration-300 animate-slide-up">
+        <div class="bg-blue-900 p-4 md:p-5 rounded-2xl border-4 border-yellow-400 text-center shadow-[0_10px_40px_rgba(0,0,0,0.8)] w-64 md:w-72">
+            <h3 class="text-lg md:text-xl font-bold text-white mb-2">🧠 動動腦時間</h3>
+            
+            <div class="mb-3 flex justify-center items-center space-x-2 bg-black/30 rounded-full py-1 px-3 w-max mx-auto">
+                <span class="text-white text-sm">剩下</span>
+                <span id="math-timer-text" class="font-black text-xl md:text-2xl text-yellow-400">5</span>
+                <span class="text-white text-sm">秒</span>
+            </div>
+
+            <div class="bg-blue-950 p-2 md:p-3 rounded-lg mb-3 shadow-inner border border-blue-800 flex flex-col items-center">
+                <div class="text-sm md:text-base text-blue-200 mb-2">
+                    目前總分：<span id="math-current-total" class="text-xl md:text-2xl font-black text-yellow-300 ml-1"></span>
+                </div>
+                <div id="math-action-desc" class="flex items-center space-x-2 text-sm text-white"></div>
+            </div>
+
+            <div id="math-error-msg" class="hidden bg-red-500 text-white font-bold p-2 rounded-lg mb-3 animate-pulse shadow text-sm border border-red-400"></div>
+
+            <div class="flex flex-col items-center w-full">
+                <!-- 數字顯示框 -->
+                <div class="w-full h-12 flex items-center justify-center text-2xl md:text-3xl p-2 rounded-lg border-4 border-yellow-400 bg-white text-blue-900 font-black mb-3 shadow-inner tracking-widest">
+                    <span id="math-input-display" class="text-gray-400 opacity-50">?</span>
+                </div>
+
+                <!-- 小數字鍵盤 -->
+                <div class="grid grid-cols-3 gap-2 mb-3 w-full" id="math-keypad">
+                    <!-- 1-9 generated via JS -->
+                </div>
+
+                <button onclick="cancelMathPrompt()" class="w-full bg-gray-500 hover:bg-gray-400 text-white py-2 rounded-lg font-bold text-sm md:text-base shadow transition-transform hover:scale-105">
+                    取消出牌
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JavaScript 邏輯 ==================== -->
+    <script>
+        // --- 常數與設定 ---
+        const SUITS = ['♠', '♥', '♦', '♣'];
+        const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        const RULES_TEXT = {
+            'A': '加 1', '2': '加 2', '3': '加 3', '4': '迴轉 (改變出牌順序)',
+            '5': '指定任何一家', '6': '加 6', '7': '加 7', '8': '加 8', '9': '加 9',
+            '10': '加 10 或 減 10', 'J': 'PASS (跳過自己回合)', 'Q': '加 20 或 減 20', 'K': '總分直接變為 99'
+        };
+
+        // --- 全局狀態 ---
+        let state = {
+            gameState: 'menu', // 'menu', 'playing', 'gameover'
+            players: [],
+            deck: [],
+            discardPile: [],
+            total: 0,
+            turn: 0,
+            direction: 1,
+            message: '',
+            winner: null,
+            pendingCard: null,
+            pendingDesignate: null,
+            gameMode: 'normal',
+            mathPrompt: null,
+            userMathInput: '',
+            mathError: '',
+            timeLeft: 5,
+            aiTimer: null,
+            mathTimer: null
+        };
+
+        // --- 輔助函數 ---
+        const createDeck = () => {
+            let deck = [];
+            for (let suit of SUITS) {
+                for (let rank of RANKS) {
+                    deck.push({ suit, rank, id: `${suit}${rank}_${Math.random().toString(36).substr(2, 9)}` });
+                }
+            }
+            return shuffle(deck);
+        };
+
+        const shuffle = (array) => {
+            let newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        };
+
+        const getCardHTML = (card, isFaceDown, customClass = "", disabled = false, onClickHandler = "") => {
+            if (isFaceDown) {
+                return `
+                <div class="w-16 h-24 md:w-20 md:h-28 bg-blue-800 rounded-lg shadow-md border-2 border-white flex items-center justify-center m-1 ${customClass}">
+                    <div class="w-12 h-20 md:w-16 md:h-24 bg-blue-700 rounded border border-blue-500 opacity-50 flex items-center justify-center" style="background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+CjxwYXRoIGQ9Ik0wLDBMMjAsMjBNMjAsMEwwLDIwIiBzdHJva2U9IiNmZmYiIHN0cm9rZS1vcGFjaXR5PSIwLjEiIHN0cm9rZS13aWR0aD0iMSIvPjwvc3ZnPg==')">
+                        <span class="text-white text-opacity-30 text-2xl">♠</span>
+                    </div>
+                </div>`;
+            }
+
+            const isRed = card.suit === '♥' || card.suit === '♦';
+            const colorClass = isRed ? 'text-red-600' : 'text-black';
+            const cursorClass = disabled ? 'opacity-90' : 'cursor-pointer hover:-translate-y-2 hover:shadow-xl';
+
+            let tooltipHTML = '';
+            if (onClickHandler && !disabled) {
+                const ruleText = RULES_TEXT[card.rank] || `加 ${card.rank}`;
+                tooltipHTML = `<div class="absolute -top-10 left-1/2 transform -translate-x-1/2 bg-gray-800 border border-gray-600 text-yellow-300 text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-30 shadow-lg font-bold">${ruleText}</div>`;
+            }
+
+            return `
+            <div class="${onClickHandler ? 'relative group' : ''}" ${onClickHandler && !disabled ? `onclick="${onClickHandler}"` : ''}>
+                <div class="w-16 h-24 md:w-20 md:h-28 bg-white rounded-lg shadow-lg border border-gray-300 flex flex-col justify-between p-1 m-1 transition-transform transform ${cursorClass} ${customClass}">
+                    <div class="text-sm md:text-base font-bold leading-none ${colorClass}">${card.suit}${card.rank}</div>
+                    <div class="text-3xl md:text-4xl self-center ${colorClass}">${card.suit}</div>
+                    <div class="text-sm md:text-base font-bold leading-none self-end rotate-180 ${colorClass}">${card.suit}${card.rank}</div>
+                </div>
+                ${tooltipHTML}
+            </div>`;
+        };
+
+        // --- 核心邏輯 ---
+        function startGame(mode = 'normal') {
+            const newDeck = createDeck();
+            const newPlayers = [
+                { id: 0, name: '您 (玩家)', isHuman: true, hand: [], eliminated: false, handLimit: 5 },
+                { id: 1, name: '電腦 1', isHuman: false, hand: [], eliminated: false, handLimit: 5 },
+                { id: 2, name: '電腦 2', isHuman: false, hand: [], eliminated: false, handLimit: 5 },
+                { id: 3, name: '電腦 3', isHuman: false, hand: [], eliminated: false, handLimit: 5 },
+            ];
+
+            for (let i = 0; i < 5; i++) {
+                for (let p = 0; p < 4; p++) {
+                    newPlayers[p].hand.push(newDeck.pop());
+                }
+            }
+
+            let initialCardIndex = newDeck.findIndex(c => !['A', '4', '5', '10', 'J', 'Q', 'K'].includes(c.rank));
+            if (initialCardIndex === -1) initialCardIndex = 0;
+            const initialCard = newDeck.splice(initialCardIndex, 1)[0];
+            
+            state = {
+                ...state,
+                gameState: 'playing',
+                players: newPlayers,
+                deck: newDeck,
+                discardPile: [initialCard],
+                total: parseInt(initialCard.rank) || 0,
+                turn: 0,
+                direction: 1,
+                gameMode: mode,
+                message: '遊戲開始！輪到您出牌了。',
+                winner: null,
+                pendingCard: null,
+                pendingDesignate: null,
+                mathPrompt: null,
+                userMathInput: '',
+                mathError: '',
+                timeLeft: 5
+            };
+            
+            clearTimeout(state.aiTimer);
+            clearInterval(state.mathTimer);
+            updateUI();
+        }
+
+        function restartGame() { startGame(state.gameMode); }
+        function goToMenu() { state.gameState = 'menu'; updateUI(); }
+        function showRulesModal(show) {
+            document.getElementById('rules-modal').classList.toggle('hidden-view', !show);
+            document.getElementById('rules-edu-section').classList.toggle('hidden', state.gameMode !== 'edu');
+        }
+
+        function getNextPlayerIndex(currentIndex, currentDirection) {
+            let next = currentIndex;
+            let steps = 1;
+            while (steps > 0) {
+                next = (next + currentDirection + 4) % 4;
+                if (!state.players[next].eliminated) steps--;
+            }
+            return next;
+        }
+
+        function evaluateCard(card, currentTotal, modifier = 1) {
+            let newTotal = currentTotal;
+            let newDirection = state.direction;
+
+            if (card.rank === 'A') newTotal += 1;
+            else if (card.rank === '4') newDirection *= -1;
+            else if (card.rank === '10') newTotal += (10 * modifier);
+            else if (card.rank === 'J' || card.rank === '5') {} // Do nothing to total
+            else if (card.rank === 'Q') newTotal += (20 * modifier);
+            else if (card.rank === 'K') newTotal = 99;
+            else newTotal += parseInt(card.rank);
+
+            return { newTotal, newDirection };
+        }
+
+        function executePlay(playerIndex, card, modifier = 1, targetPlayerIndex = null) {
+            let player = state.players[playerIndex];
+            player.hand = player.hand.filter(c => c.id !== card.id);
+            
+            const { newTotal, newDirection } = evaluateCard(card, state.total, modifier);
+            state.discardPile.push(card);
+
+            if (newTotal > 99) {
+                player.eliminated = true;
+                state.message = `${player.name} 打出 ${card.suit}${card.rank} 爆牌淘汰！(總分維持 ${state.total})`;
+            } else {
+                state.total = newTotal;
+                state.direction = newDirection;
+                let actMsg = `${player.name} 打出 ${card.suit}${card.rank}`;
+                if (card.rank === '4') actMsg += ' (迴轉)';
+                if (card.rank === '5' && targetPlayerIndex !== null) actMsg += ` (指定 ${state.players[targetPlayerIndex].name})`;
+                if (card.rank === 'J') actMsg += ' (PASS)';
+                if (card.rank === 'K') actMsg += ' (直接99)';
+                state.message = actMsg;
+            }
+
+            if (!player.eliminated) {
+                let cardsToDraw = player.handLimit - player.hand.length;
+                while (cardsToDraw > 0) {
+                    if (state.deck.length > 0) {
+                        player.hand.push(state.deck.pop());
+                        cardsToDraw--;
+                    } else if (state.discardPile.length > 1) {
+                        const topCard = state.discardPile.pop();
+                        state.deck = shuffle(state.discardPile);
+                        state.discardPile = [topCard];
+                        player.hand.push(state.deck.pop());
+                        cardsToDraw--;
+                        state.message += " (牌堆已重洗)";
+                    } else {
+                        break;
+                    }
+                }
+            }
+
+            const activePlayers = state.players.filter(p => !p.eliminated);
+            if (activePlayers.length === 1) {
+                state.winner = activePlayers[0];
+                state.gameState = 'gameover';
+                updateUI();
+                return;
+            }
+
+            let nextPlayerIndex;
+            if (newTotal > 99) {
+                nextPlayerIndex = getNextPlayerIndex(playerIndex, state.direction);
+            } else if (card.rank === '5' && targetPlayerIndex !== null) {
+                nextPlayerIndex = targetPlayerIndex;
+            } else {
+                nextPlayerIndex = getNextPlayerIndex(playerIndex, newDirection);
+            }
+            
+            state.turn = nextPlayerIndex;
+            updateUI();
+            checkAITurn();
+        }
+
+        // --- 玩家互動 ---
+        function handleCardClick(cardId) {
+            if (state.gameState !== 'playing' || state.turn !== 0 || state.pendingCard || state.pendingDesignate || state.mathPrompt) return;
+
+            const card = state.players[0].hand.find(c => c.id === cardId);
+            if (!card) return;
+
+            if (card.rank === '10' || card.rank === 'Q') {
+                state.pendingCard = card;
+            } else if (card.rank === '5') {
+                state.pendingDesignate = card;
+            } else if (card.rank === '4' || card.rank === 'J' || card.rank === 'K') {
+                executePlay(0, card);
+            } else {
+                if (state.gameMode === 'edu') {
+                    triggerMathPrompt(card);
+                } else {
+                    executePlay(0, card);
+                }
+            }
+            updateUI();
+        }
+
+        function cancelPendingCard() { state.pendingCard = null; updateUI(); }
+        function cancelPendingDesignate() { state.pendingDesignate = null; updateUI(); }
+
+        function handlePlusMinus(modifier) {
+            if (state.gameMode === 'edu') {
+                triggerMathPrompt(state.pendingCard, modifier);
+            } else {
+                executePlay(0, state.pendingCard, modifier);
+            }
+            state.pendingCard = null;
+            updateUI();
+        }
+
+        function handleDesignate(targetId) {
+            executePlay(0, state.pendingDesignate, 1, targetId);
+            state.pendingDesignate = null;
+            updateUI();
+        }
+
+        // --- 教育版數學計算 ---
+        function triggerMathPrompt(card, modifier = 1, targetPlayerIndex = null) {
+            const { newTotal } = evaluateCard(card, state.total, modifier);
+            state.mathPrompt = { card, modifier, targetPlayerIndex, expectedTotal: newTotal };
+            state.userMathInput = '';
+            state.mathError = '';
+            startMathTimer();
+            updateUI();
+        }
+
+        function cancelMathPrompt() {
+            state.mathPrompt = null;
+            clearInterval(state.mathTimer);
+            updateUI();
+        }
+
+        function handleMathKeypad(val) {
+            if (val === 'DEL') state.userMathInput = state.userMathInput.slice(0, -1);
+            else state.userMathInput += val;
+            updateMathModalUI();
+        }
+
+        function submitMath() {
+            const parsedInput = parseInt(state.userMathInput);
+            if (isNaN(parsedInput)) {
+                state.mathError = '請輸入數字喔！';
+                updateMathModalUI();
+                return;
+            }
+
+            if (parsedInput === state.mathPrompt.expectedTotal) {
+                clearInterval(state.mathTimer);
+                const p = state.mathPrompt;
+                state.mathPrompt = null;
+                executePlay(0, p.card, p.modifier, p.targetPlayerIndex);
+            } else {
+                state.mathError = `算錯囉！手牌上限被扣 1 張。(請再試一次)`;
+                state.players[0].handLimit = Math.max(1, state.players[0].handLimit - 1);
+                state.userMathInput = '';
+                startMathTimer(); // Reset timer
+                updateUI(); // Full update to refresh hand limit warning
+            }
+        }
+
+        function startMathTimer() {
+            clearInterval(state.mathTimer);
+            state.timeLeft = 5;
+            
+            state.mathTimer = setInterval(() => {
+                state.timeLeft--;
+                if (state.timeLeft <= 0) {
+                    clearInterval(state.mathTimer);
+                    state.mathError = `時間到！手牌上限被扣 1 張。(請盡快輸入)`;
+                    state.players[0].handLimit = Math.max(1, state.players[0].handLimit - 1);
+                    state.userMathInput = '';
+                    updateUI(); // Full update
+                    startMathTimer(); // Restart loop
+                } else {
+                    updateMathModalUI(); // Partial update
+                }
+            }, 1000);
+        }
+
+        // --- AI 邏輯 ---
+        function checkAITurn() {
+            clearTimeout(state.aiTimer);
+            if (state.gameState !== 'playing' || state.winner) return;
+
+            const currentPlayer = state.players[state.turn];
+            if (currentPlayer.isHuman) return;
+
+            state.aiTimer = setTimeout(() => {
+                let hand = currentPlayer.hand;
+                let safePlays = [];
+
+                hand.forEach(card => {
+                    if (card.rank === '10' || card.rank === 'Q') {
+                        let resPlus = evaluateCard(card, state.total, 1);
+                        if (resPlus.newTotal <= 99) safePlays.push({ card, modifier: 1, resultingTotal: resPlus.newTotal });
+                        let resMinus = evaluateCard(card, state.total, -1);
+                        if (resMinus.newTotal <= 99) safePlays.push({ card, modifier: -1, resultingTotal: resMinus.newTotal });
+                    } else {
+                        let res = evaluateCard(card, state.total);
+                        if (res.newTotal <= 99) safePlays.push({ card, modifier: 1, resultingTotal: res.newTotal });
+                    }
+                });
+
+                let chosenPlay;
+                if (safePlays.length > 0) {
+                    safePlays.sort((a, b) => a.resultingTotal - b.resultingTotal);
+                    if (state.total < 70) {
+                        const positives = safePlays.filter(p => p.resultingTotal > state.total && p.resultingTotal <= 90);
+                        chosenPlay = positives.length > 0 ? positives[Math.floor(Math.random() * positives.length)] : safePlays[0];
+                    } else {
+                        chosenPlay = safePlays[0];
+                    }
+                } else {
+                    chosenPlay = { card: hand[Math.floor(Math.random() * hand.length)], modifier: 1 };
+                }
+
+                let targetId = null;
+                if (chosenPlay.card.rank === '5') {
+                    const validTargets = state.players.filter(p => !p.eliminated && p.id !== state.turn);
+                    if(validTargets.length > 0) targetId = validTargets[Math.floor(Math.random() * validTargets.length)].id;
+                    else targetId = state.turn;
+                }
+
+                executePlay(state.turn, chosenPlay.card, chosenPlay.modifier, targetId);
+            }, 1200);
+        }
+
+        // --- 渲染 UI ---
+        function updateUI() {
+            document.getElementById('menu-view').classList.toggle('hidden-view', state.gameState !== 'menu');
+            document.getElementById('game-view').classList.toggle('hidden-view', state.gameState !== 'playing');
+            document.getElementById('gameover-view').classList.toggle('hidden-view', state.gameState !== 'gameover');
+
+            if (state.gameState === 'menu') return;
+
+            if (state.gameState === 'gameover') {
+                document.getElementById('winner-name').innerText = state.winner ? state.winner.name : '';
+                document.getElementById('winner-cheer').classList.toggle('hidden', !(state.winner && state.winner.isHuman));
+                return;
+            }
+
+            // Header tags
+            const modeBadge = document.getElementById('mode-badge');
+            modeBadge.classList.remove('hidden');
+            modeBadge.innerText = state.gameMode === 'edu' ? '🎓 教育版' : '🎮 一般版';
+            document.getElementById('btn-show-rules').classList.remove('hidden');
+
+            // Render Hands
+            const renderOpponent = (id, elmId, rotateClass) => {
+                const p = state.players[id];
+                document.getElementById(`${elmId}-name`).innerText = p.name + (p.eliminated ? ' 💀' : '');
+                document.getElementById(`${elmId}-area`).className = `absolute ${elmId === 'comp2' ? 'top-0 left-1/2 transform -translate-x-1/2' : elmId === 'comp1' ? 'left-2 md:left-8 top-1/2 transform -translate-y-1/2' : 'right-2 md:right-8 top-1/2 transform -translate-y-1/2'} flex flex-col items-center z-10 ${state.turn === id ? 'ring-4 ring-yellow-400 rounded-lg p-2 bg-white bg-opacity-10 z-20' : ''}`;
+                document.getElementById(`${elmId}-hand`).innerHTML = p.eliminated ? '' : p.hand.map(() => getCardHTML(null, true, rotateClass)).join('');
+            };
+            renderOpponent(2, 'comp2', '');
+            renderOpponent(1, 'comp1', 'rotate-90 shadow-md');
+            renderOpponent(3, 'comp3', '-rotate-90 shadow-md');
+
+            // Render Player
+            const p0 = state.players[0];
+            document.getElementById('player-name').innerText = p0.name;
+            document.getElementById('player-turn-indicator').classList.toggle('hidden', state.turn !== 0);
+            document.getElementById('player-eliminated').classList.toggle('hidden', !p0.eliminated);
+            
+            const handLimitEl = document.getElementById('player-hand-limit');
+            if (p0.handLimit < 5 && !p0.eliminated) {
+                handLimitEl.classList.remove('hidden');
+                handLimitEl.innerText = `⚠️ 手牌上限: ${p0.handLimit}`;
+            } else {
+                handLimitEl.classList.add('hidden');
+            }
+            
+            document.getElementById('player-area').className = `mt-auto bg-black bg-opacity-40 p-4 rounded-xl flex flex-col items-center z-20 px-4 w-full md:w-auto self-center ${state.turn === 0 ? 'ring-4 ring-yellow-400 ring-inset shadow-[0_0_20px_rgba(250,204,21,0.5)]' : ''}`;
+            const isPlayerDisabled = state.turn !== 0 || state.pendingCard || state.pendingDesignate || state.mathPrompt;
+            document.getElementById('player-hand').innerHTML = p0.eliminated ? '' : p0.hand.map(c => getCardHTML(c, false, "", isPlayerDisabled, `handleCardClick('${c.id}')`)).join('');
+
+            // Center Area
+            document.getElementById('deck-count').innerText = `剩餘: ${state.deck.length}`;
+            document.getElementById('deck-display').innerHTML = state.deck.length > 0 ? getCardHTML(null, true) : `<div class="w-16 h-24 md:w-20 md:h-28 border-2 border-dashed border-green-700 rounded-lg bg-green-800/30"></div>`;
+            
+            document.getElementById('direction-indicator').innerText = state.direction === 1 ? '順時針 ⟳' : '逆時針 ⟲';
+            
+            const discardArea = document.getElementById('discard-display');
+            const recentDiscards = state.discardPile.slice(-4);
+            discardArea.innerHTML = recentDiscards.map((c, idx) => `
+                <div class="absolute transition-all duration-300 drop-shadow-2xl" style="transform: translate(${idx * 15 - (recentDiscards.length * 7.5)}px, ${idx * 5 - 10}px) rotate(${(idx - recentDiscards.length / 2 + 0.5) * 8}deg); z-index: ${idx}">
+                    ${getCardHTML(c, false, "", true)}
+                </div>
+            `).join('');
+
+            const totalEl = document.getElementById('current-total');
+            totalEl.innerText = state.total;
+            totalEl.className = `text-6xl md:text-7xl font-black drop-shadow-[0_0_15px_rgba(0,0,0,0.8)] ${state.total > 80 ? 'text-red-500 animate-pulse' : 'text-white'}`;
+            document.getElementById('message-board').innerText = state.message || '遊戲開始';
+
+            updateModalsVisibility();
+        }
+
+        function updateModalsVisibility() {
+            // Plus/Minus
+            const pmModal = document.getElementById('plus-minus-modal');
+            if (state.pendingCard) {
+                pmModal.classList.remove('hidden-view');
+                document.getElementById('plus-minus-card').innerHTML = getCardHTML(state.pendingCard, false, "", true);
+                document.getElementById('plus-btn-val').innerText = state.pendingCard.rank === '10' ? '10' : '20';
+                document.getElementById('minus-btn-val').innerText = state.pendingCard.rank === '10' ? '10' : '20';
+            } else {
+                pmModal.classList.add('hidden-view');
+            }
+
+            // Designate
+            const desModal = document.getElementById('designate-modal');
+            if (state.pendingDesignate) {
+                desModal.classList.remove('hidden-view');
+                document.getElementById('designate-card').innerHTML = getCardHTML(state.pendingDesignate, false, "", true);
+                document.getElementById('designate-options').innerHTML = state.players.filter(p => !p.eliminated && p.id !== 0).map(p => 
+                    `<button onclick="handleDesignate(${p.id})" class="bg-purple-600 hover:bg-purple-500 px-6 py-3 rounded-lg font-bold text-xl shadow-lg transition-transform hover:scale-105">指定 ${p.name}</button>`
+                ).join('');
+            } else {
+                desModal.classList.add('hidden-view');
+            }
+
+            // Math Prompt
+            const mathModal = document.getElementById('math-modal');
+            if (state.mathPrompt) {
+                mathModal.classList.remove('hidden-view');
+                updateMathModalUI();
+            } else {
+                mathModal.classList.add('hidden-view');
+            }
+        }
+
+        function updateMathModalUI() {
+            if (!state.mathPrompt) return;
+            
+            // Timer
+            const timerEl = document.getElementById('math-timer-text');
+            timerEl.innerText = state.timeLeft;
+            timerEl.className = `font-black text-xl md:text-2xl ${state.timeLeft <= 2 ? 'text-red-500 animate-pulse' : 'text-yellow-400'}`;
+            
+            document.getElementById('math-current-total').innerText = state.total;
+            
+            // Card info
+            const p = state.mathPrompt;
+            const isRed = p.card.suit === '♥' || p.card.suit === '♦';
+            let actionHtml = `<span class="text-white text-sm">打出：</span><span class="font-bold ${isRed ? 'text-red-600' : 'text-gray-900'} bg-white px-2 py-0.5 rounded text-base border border-gray-300">${p.card.suit}${p.card.rank}</span>`;
+            if (p.modifier === -1) actionHtml += `<span class="text-red-400 font-bold text-sm">(減分)</span>`;
+            else if (p.modifier === 1 && (p.card.rank === '10' || p.card.rank === 'Q')) actionHtml += `<span class="text-blue-300 font-bold text-sm">(加分)</span>`;
+            document.getElementById('math-action-desc').innerHTML = actionHtml;
+
+            // Error
+            const errorEl = document.getElementById('math-error-msg');
+            if (state.mathError) {
+                errorEl.innerText = state.mathError;
+                errorEl.classList.remove('hidden');
+            } else {
+                errorEl.classList.add('hidden');
+            }
+
+            // Input
+            document.getElementById('math-input-display').innerHTML = state.userMathInput || `<span class="text-gray-400 opacity-50">?</span>`;
+        }
+
+        // --- 初始化 Keypad ---
+        const setupKeypad = () => {
+            const pad = document.getElementById('math-keypad');
+            let html = '';
+            for (let i = 1; i <= 9; i++) {
+                html += `<button onclick="handleMathKeypad('${i}')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 md:py-3 rounded-lg shadow-[0_3px_0_rgb(30,58,138)] active:shadow-[0_0px_0_rgb(30,58,138)] active:translate-y-1 text-lg md:text-xl transition-all">${i}</button>`;
+            }
+            html += `<button onclick="handleMathKeypad('DEL')" class="bg-red-500 hover:bg-red-400 text-white font-bold py-2 md:py-3 rounded-lg shadow-[0_3px_0_rgb(153,27,27)] active:shadow-[0_0px_0_rgb(153,27,27)] active:translate-y-1 text-sm md:text-base transition-all flex items-center justify-center">消除</button>`;
+            html += `<button onclick="handleMathKeypad('0')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 md:py-3 rounded-lg shadow-[0_3px_0_rgb(30,58,138)] active:shadow-[0_0px_0_rgb(30,58,138)] active:translate-y-1 text-lg md:text-xl transition-all">0</button>`;
+            html += `<button onclick="submitMath()" class="bg-green-500 hover:bg-green-400 text-white font-bold py-2 md:py-3 rounded-lg shadow-[0_3px_0_rgb(22,101,52)] active:shadow-[0_0px_0_rgb(22,101,52)] active:translate-y-1 text-sm md:text-base transition-all flex items-center justify-center">輸入</button>`;
+            pad.innerHTML = html;
+        };
+        
+        setupKeypad();
+    </script>
+</body>
+</html>
